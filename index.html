@@ -175,7 +175,8 @@
   .label .lnom{font-weight:700;font-size:13.5pt;line-height:1.12}
   .label .lcat{font-size:9.5pt;font-style:italic;color:#444;margin-top:.4mm}
   .label .lmeta{font-size:10.5pt;color:#1a1109;margin-top:.8mm;font-weight:600}
-  .label .litems{font-size:10pt;color:#111;margin-top:1.3mm;line-height:1.2}
+  .label .litems{font-size:11.5pt;font-weight:700;color:#111;margin-top:1.3mm;line-height:1.2}
+  .label .lcom{font-size:9.5pt;color:#111;margin-top:.6mm;line-height:1.15}
   @media screen{ .labelsheet{background:#fff;padding:6mm;border:1px solid var(--line);border-radius:8px}
     .sheet{outline:0} .label{outline:1px solid #eee} }
   .print-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -566,7 +567,7 @@ const HELP={
    <ul><li><b>Choisissez d'abord la date</b> en haut (par défaut aujourd'hui).</li>
    <li><b>Catégories à imprimer</b> : cliquez sur les pastilles pour n'imprimer que certaines catégories (boutons « Tout » / « Aucune » pour aller vite). Par défaut, tout est imprimé.</li>
    <li><b>Bon de fabrication (labo)</b> : la liste de tout ce qu'il faut produire ce jour-là, quantités additionnées par produit et regroupées par catégorie.</li>
-   <li><b>Étiquettes de commande</b> : <b>une étiquette par catégorie</b> dans chaque commande (nom du client, catégorie, heure, contenu), sur planche A4 de 24 (Agipa 70 × 37 mm). Si la planche est entamée, indiquez à quelle case commencer.</li>
+   <li><b>Étiquettes de commande</b> : <b>une étiquette par produit</b> dans chaque commande (nom du client, catégorie, heure, produit et quantité, commentaire ; « 1/3 » indique la place de l'étiquette dans la commande), sur planche A4 de 24 (Agipa 70 × 37 mm). Si la planche est entamée, indiquez à quelle case commencer.</li>
    <li><b>Liste des commandes du jour</b> : récapitulatif trié par client.</li></ul>
    <p class="muted">Chaque bouton ouvre un aperçu, puis « Imprimer ». Réglez l'imprimante sur A4, sans mise à l'échelle (100 %).</p>`},
  clients:{t:"Aide — Clients",h:`<p>Le fichier de vos clients.</p>
@@ -1527,7 +1528,7 @@ function viewImpressions(){
      </div>
      <div class="card pad">
        <h3 style="margin-top:0">Étiquettes de commande</h3>
-       <p class="muted">Une étiquette par catégorie et par commande (planche A4 de 24 · Agipa 70 × 37 mm).</p>
+       <p class="muted">Une étiquette par produit et par commande (planche A4 de 24 · Agipa 70 × 37 mm).</p>
        <div class="row" style="align-items:center;margin-bottom:10px">
          <label class="fld" style="flex-direction:row;align-items:center;gap:8px">Commencer à la case
            <input id="imStart" type="number" min="1" max="24" value="1" style="width:70px"></label>
@@ -1592,7 +1593,7 @@ function printLabo(date){
   printModal("Bon de fabrication — "+frDate(date),body,false);
 }
 
-/* --- Étiquettes : 1 par catégorie et par commande (24/A4) --- */
+/* --- Étiquettes : 1 par produit (ligne de commande) et par commande (24/A4) --- */
 function printEtiquettes(date){
   const cmds=cmdsOfDate(date);
   let start=parseInt(document.getElementById("imStart")?document.getElementById("imStart").value:"1")||1;
@@ -1600,18 +1601,19 @@ function printEtiquettes(date){
   const labels=[];
   cmds.forEach(c=>{
     const cl=CACHE._cliById[c["RéfClient"]];
-    const byCat={};
-    (CACHE._lignesByCmd[c["RéfCommande"]]||[]).forEach(l=>{
-      const catRef=catRefOf(l["RéfProduit"]); if(!catOn(catRef))return;
-      (byCat[catRef]=byCat[catRef]||[]).push(l);
-    });
-    Object.keys(byCat).sort((a,b)=>catNomOf(+a).localeCompare(catNomOf(+b),"fr")).forEach(catRef=>{
-      const items=byCat[catRef].map(l=>{const com=(l["Commentaire"]||"").trim();return (l["Quantité"]?l["Quantité"]+"× ":"")+ligneNom(l)+(com?" ("+com+")":"");}).join(" · ");
+    const lignes=(CACHE._lignesByCmd[c["RéfCommande"]]||[])
+      .map(l=>({l,catRef:catRefOf(l["RéfProduit"])}))
+      .filter(x=>catOn(x.catRef))
+      .sort((a,b)=>catNomOf(a.catRef).localeCompare(catNomOf(b.catRef),"fr"));
+    lignes.forEach(({l,catRef},i)=>{
+      const com=(l["Commentaire"]||"").trim();
+      const num=lignes.length>1?` · ${i+1}/${lignes.length}`:"";
       labels.push(`<div class="label">
         <div class="lnom">${esc((clientNom(cl)||"").toUpperCase())}</div>
-        <div class="lcat">${esc(catNomOf(+catRef))}</div>
-        <div class="lmeta">${frDate(date)} ${esc(heure(c["Heure"]))} — n°${c["RéfCommande"]}</div>
-        <div class="litems">${esc(items)}</div></div>`);
+        <div class="lcat">${esc(catNomOf(catRef))}</div>
+        <div class="lmeta">${frDate(date)} ${esc(heure(c["Heure"]))} — n°${c["RéfCommande"]}${num}</div>
+        <div class="litems">${esc((l["Quantité"]?l["Quantité"]+"× ":"")+ligneNom(l))}</div>
+        ${com?`<div class="lcom">${esc(com)}</div>`:""}</div>`);
     });
   });
   const cells=[]; for(let i=1;i<start;i++)cells.push('<div class="label empty"></div>');
