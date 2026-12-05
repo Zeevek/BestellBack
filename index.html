@@ -181,6 +181,14 @@
   .label .lcom{font-size:.9em;font-style:italic;margin-top:.6mm;line-height:1.15}
   @media screen{ .labelsheet{background:#fff;padding:6mm;border:1px solid var(--line);border-radius:8px}
     .sheet{outline:0} .label{outline:1px solid #eee} }
+  /* Liste des commandes du jour : chaque commande fait au moins 4 cm de haut,
+     séparée par un pointillé, pour être découpée et suivie au fil des passages des clients. */
+  .ljour .lj-row td{height:40mm;box-sizing:border-box;vertical-align:top;border-bottom:1px dashed #8a7558}
+  .ljour .lj-row{break-inside:avoid;page-break-inside:avoid}
+  .ljour thead th{border-bottom:1px dashed #8a7558}
+  .ljour .lj-items{font-size:13px;color:#333;margin-top:3px}
+  .ljour .lj-it{display:flex;justify-content:space-between;gap:14px;padding:1px 0}
+  .ljour .lj-mt{white-space:nowrap}
   .print-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .bon{font-family:Georgia,serif;color:#1a1109}
   .bon .bhead{display:flex;justify-content:space-between;border-bottom:3px double var(--praline);padding-bottom:10px;margin-bottom:14px}
@@ -1648,17 +1656,22 @@ function printListeJour(date){
     const reste=cmdReste(ref); totReste+=Math.max(0,reste);
     // cumul des règlements par moyen de paiement
     paysOf(ref).forEach(p=>{const m=payLabel(p);const v=Number(p["MontantPaiement"])||0;parMode[m]=(parMode[m]||0)+v;totEnc+=v;});
-    const itemsHtml=lignes.map(l=>{const com=(l["Commentaire"]||"").trim();return `<div>${esc((l["Quantité"]||"")+"× "+ligneNom(l)+(com?" — "+com:""))}</div>`;}).join("");
+    // une ligne par produit, avec son montant (quantité × prix unitaire, remise déduite) au bout
+    const itemsHtml=lignes.map(l=>{
+      const com=(l["Commentaire"]||"").trim();
+      const mt=(Number(l["Quantité"])||0)*(Number(l["PrixUnitaires"])||0)*(1-(Number(l["Remise"])||0));
+      return `<div class="lj-it"><span>${esc((l["Quantité"]||"")+"× "+ligneNom(l)+(com?" — "+com:""))}</span><span class="lj-mt">${eur(mt)}</span></div>`;
+    }).join("");
     const detail=payDetail(ref);
     const regCell=`${statutChip(ref)}${detail?`<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(detail)}</div>`:""}`;
-    rowsArr.push(`<tr><td class="right muted" style="vertical-align:top">${rowsArr.length+1}</td><td class="nowrap" style="vertical-align:top">${esc(heure(c["Heure"]))}</td><td style="vertical-align:top"><b>${esc(clientNom(cl))}</b><div class="muted" style="font-size:12.5px;margin-top:2px">${itemsHtml}</div></td>
-      <td class="right nowrap" style="vertical-align:top">${eur(tot)}</td><td style="vertical-align:top">${regCell}</td></tr>`);
+    rowsArr.push(`<tr class="lj-row"><td class="right muted">${rowsArr.length+1}</td><td class="nowrap">${esc(heure(c["Heure"]))}</td><td><b>${esc(clientNom(cl))}</b><div class="lj-items">${itemsHtml}</div></td>
+      <td class="right nowrap"><b>${eur(tot)}</b></td><td>${regCell}</td></tr>`);
   });
   const nb=rowsArr.length, nbCli=clients.size;
   const compte=`${nb} commande${nb>1?"s":""}${nbCli!==nb?` · ${nbCli} client${nbCli>1?"s":""}`:""}`;
   let body=printHeaderHTML("Commandes du "+frDate(date));
   body+=`<p style="margin:0 0 8px;font-size:16px"><b>${compte}</b> pour le ${frDate(date)}</p>`;
-  body+=`<table><thead><tr><th class="right">N°</th><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="5" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}</tbody>
+  body+=`<table class="ljour"><thead><tr><th class="right">N°</th><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="5" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}</tbody>
     <tfoot><tr><td colspan="3" class="right"><b>Total du jour</b> <span class="muted">(${compte})</span></td><td class="right ttot">${eur(totJour)}</td><td></td></tr></tfoot></table>`;
   // Récapitulatif des règlements
   const modesOrder=["CB","Chèque","Espèce"];
