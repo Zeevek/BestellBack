@@ -186,6 +186,7 @@
   .ljour .lj-row td{height:40mm;box-sizing:border-box;vertical-align:top;border-bottom:1px dashed #8a7558}
   .ljour .lj-row{break-inside:avoid;page-break-inside:avoid}
   .ljour thead th{border-bottom:1px dashed #8a7558}
+  .ljour .lj-total td{padding-top:10px;vertical-align:middle;break-inside:avoid;page-break-inside:avoid}
   .ljour .lj-items{font-size:13px;color:#333;margin-top:3px}
   .ljour .lj-it{display:flex;justify-content:space-between;gap:14px;padding:1px 0}
   .ljour .lj-mt{white-space:nowrap}
@@ -1671,8 +1672,9 @@ function printListeJour(date){
   const compte=`${nb} commande${nb>1?"s":""}${nbCli!==nb?` · ${nbCli} client${nbCli>1?"s":""}`:""}`;
   let body=printHeaderHTML("Commandes du "+frDate(date));
   body+=`<p style="margin:0 0 8px;font-size:16px"><b>${compte}</b> pour le ${frDate(date)}</p>`;
-  body+=`<table class="ljour"><thead><tr><th class="right">N°</th><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="5" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}</tbody>
-    <tfoot><tr><td colspan="3" class="right"><b>Total du jour</b> <span class="muted">(${compte})</span></td><td class="right ttot">${eur(totJour)}</td><td></td></tr></tfoot></table>`;
+  body+=`<table class="ljour"><thead><tr><th class="right">N°</th><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="5" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}
+    <tr class="lj-total"><td colspan="3" class="right"><b>Total du jour</b> <span class="muted">(${compte})</span></td><td class="right ttot">${eur(totJour)}</td><td></td></tr></tbody></table>`;
+  // (pas de <tfoot> : le navigateur le réimprimerait en bas de chaque page — le total n'apparaît qu'à la fin)
   // Récapitulatif des règlements
   const modesOrder=["CB","Chèque","Espèce"];
   const allModes=[...new Set([...modesOrder.filter(m=>parMode[m]),...Object.keys(parMode).filter(m=>!modesOrder.includes(m))])];
