@@ -570,7 +570,7 @@ const HELP={
    <li><b>Catégories à imprimer</b> : cliquez sur les pastilles pour n'imprimer que certaines catégories (boutons « Tout » / « Aucune » pour aller vite). Par défaut, tout est imprimé.</li>
    <li><b>Bon de fabrication (labo)</b> : la liste de tout ce qu'il faut produire ce jour-là, quantités additionnées par produit et regroupées par catégorie.</li>
    <li><b>Étiquettes de commande</b> : <b>une étiquette par produit</b> dans chaque commande (nom du client, date et heure, n° de commande, produit et quantité, commentaire ; le texte se réduit tout seul s'il est trop long ; « 1/3 » indique la place de l'étiquette dans la commande), sur planche A4 de 24 (Agipa 70 × 37 mm). Si la planche est entamée, indiquez à quelle case commencer.</li>
-   <li><b>Liste des commandes du jour</b> : récapitulatif trié par client.</li></ul>
+   <li><b>Liste des commandes du jour</b> : récapitulatif trié par client, numéroté, avec le nombre de commandes (et de clients) de la journée.</li></ul>
    <p class="muted">Chaque bouton ouvre un aperçu, puis « Imprimer ». Réglez l'imprimante sur A4, sans mise à l'échelle (100 %).</p>`},
  clients:{t:"Aide — Clients",h:`<p>Le fichier de vos clients.</p>
    <ul><li><b>Rechercher</b> : tapez un nom.</li>
@@ -1638,12 +1638,12 @@ function fitLabels(){
 /* --- Liste des commandes du jour --- */
 function printListeJour(date){
   let cmds=cmdsOfDate(date).slice().sort((a,b)=>clientNom(CACHE._cliById[a["RéfClient"]]).localeCompare(clientNom(CACHE._cliById[b["RéfClient"]]),"fr"));
-  let totJour=0, totReste=0; const rowsArr=[]; const parMode={}; let totEnc=0;
+  let totJour=0, totReste=0; const rowsArr=[]; const parMode={}; let totEnc=0; const clients=new Set();
   cmds.forEach(c=>{
     const ref=c["RéfCommande"];
     const lignes=(CACHE._lignesByCmd[ref]||[]).filter(l=>catOn(catRefOf(l["RéfProduit"])));
     if(!lignes.length)return;
-    const cl=CACHE._cliById[c["RéfClient"]];
+    const cl=CACHE._cliById[c["RéfClient"]]; clients.add(c["RéfClient"]);
     const tot=cmdTotal(ref); totJour+=tot;
     const reste=cmdReste(ref); totReste+=Math.max(0,reste);
     // cumul des règlements par moyen de paiement
@@ -1651,12 +1651,15 @@ function printListeJour(date){
     const itemsHtml=lignes.map(l=>{const com=(l["Commentaire"]||"").trim();return `<div>${esc((l["Quantité"]||"")+"× "+ligneNom(l)+(com?" — "+com:""))}</div>`;}).join("");
     const detail=payDetail(ref);
     const regCell=`${statutChip(ref)}${detail?`<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(detail)}</div>`:""}`;
-    rowsArr.push(`<tr><td class="nowrap" style="vertical-align:top">${esc(heure(c["Heure"]))}</td><td style="vertical-align:top"><b>${esc(clientNom(cl))}</b><div class="muted" style="font-size:12.5px;margin-top:2px">${itemsHtml}</div></td>
+    rowsArr.push(`<tr><td class="right muted" style="vertical-align:top">${rowsArr.length+1}</td><td class="nowrap" style="vertical-align:top">${esc(heure(c["Heure"]))}</td><td style="vertical-align:top"><b>${esc(clientNom(cl))}</b><div class="muted" style="font-size:12.5px;margin-top:2px">${itemsHtml}</div></td>
       <td class="right nowrap" style="vertical-align:top">${eur(tot)}</td><td style="vertical-align:top">${regCell}</td></tr>`);
   });
+  const nb=rowsArr.length, nbCli=clients.size;
+  const compte=`${nb} commande${nb>1?"s":""}${nbCli!==nb?` · ${nbCli} client${nbCli>1?"s":""}`:""}`;
   let body=printHeaderHTML("Commandes du "+frDate(date));
-  body+=`<table><thead><tr><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="4" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}</tbody>
-    <tfoot><tr><td colspan="2" class="right"><b>Total du jour</b></td><td class="right ttot">${eur(totJour)}</td><td></td></tr></tfoot></table>`;
+  body+=`<p style="margin:0 0 8px;font-size:16px"><b>${compte}</b> pour le ${frDate(date)}</p>`;
+  body+=`<table><thead><tr><th class="right">N°</th><th>Heure</th><th>Client / détail</th><th class="right">Total</th><th>Règlement</th></tr></thead><tbody>${rowsArr.join("")||'<tr><td colspan="5" class="muted">Aucune commande pour les catégories choisies.</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="3" class="right"><b>Total du jour</b> <span class="muted">(${compte})</span></td><td class="right ttot">${eur(totJour)}</td><td></td></tr></tfoot></table>`;
   // Récapitulatif des règlements
   const modesOrder=["CB","Chèque","Espèce"];
   const allModes=[...new Set([...modesOrder.filter(m=>parMode[m]),...Object.keys(parMode).filter(m=>!modesOrder.includes(m))])];
